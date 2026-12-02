@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SlipSmart — ต้นแบบนวัตกรรมผู้ช่วยคุมงบและออมเงินจากสลิป</title>
+  <!-- Google Fonts: Prompt & Sarabun สำหรับภาษาไทยที่อ่านง่าย สไตล์ Modern FinTech -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'Sarabun', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            line: {
+              green: '#06C755',
+              dark: '#05A546',
+              bg: '#8CABD9',
+              bubble: '#FFFFFF',
+              user: '#85E249'
+            },
+            fintech: {
+              primary: '#0F172A',
+              accent: '#10B981',
+              surface: '#F8FAFC'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Prompt', 'Sarabun', sans-serif;
+      background-color: #F1F5F9;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    /* Animation สำหรับแถวใหม่ใน Google Sheets */
+    @keyframes rowHighlight {
+      0% { background-color: #BBF7D0; transform: scale(1.005); }
+      50% { background-color: #DCFCE7; }
+      100% { background-color: transparent; transform: scale(1); }
+    }
+    .animate-new-row {
+      animation: rowHighlight 2.2s ease-out forwards;
+    }
+    /* Animation จุดกำลังพิมพ์ของบอท */
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1); }
+    }
+    .typing-dot {
+      animation: bounceDot 1.4s infinite ease-in-out both;
+    }
+    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ==================== HEADER NAVBAR ==================== -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+          <i data-lucide="scan-line" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-lg sm:text-xl tracking-tight text-white">SlipSmart</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              Interactive MVP
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">ต้นแบบนวัตกรรมผู้ช่วยคุมงบและออมเงินจากสลิป (LINE OA + Make + Google Sheets)</p>
+        </div>
+      </div>
+
+      <!-- Right Action Buttons -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div class="hidden md:flex items-center gap-1.5 text-xs bg-slate-800 px-3 py-1.5 rounded-lg border border-slate-700 text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>PDPA Masking Active</span>
+        </div>
+        <button onclick="openDemoGuideModal()" class="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl shadow-sm">
+          <i data-lucide="presentation" class="w-4 h-4"></i>
+          <span>คู่มือสาธิตโปรเจกต์</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Tab Switcher (แสดงเฉพาะหน้าจอเล็กกว่า lg) -->
+    <div class="lg:hidden grid grid-cols-2 bg-slate-800 border-t border-slate-700">
+      <button id="tab-btn-chat" onclick="switchMobileTab('chat')" class="py-2.5 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 border-emerald-400 text-emerald-400 bg-slate-800/80">
+        <i data-lucide="message-circle" class="w-4 h-4"></i>
+        <span>1. ห้องแชต LINE OA</span>
+      </button>
+      <button id="tab-btn-dashboard" onclick="switchMobileTab('dashboard')" class="py-2.5 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+        <i data-lucide="table-2" class="w-4 h-4"></i>
+        <span>2. แดชบอร์ด & Sheets</span>
+        <span id="mobile-badge-count" class="bg-emerald-600 text-white text-[10px] px-1.5 py-0.2 rounded-full">3</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE (2 COLUMNS) ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- =================================================================== -->
+    <!-- LEFT COLUMN: LINE OA CHAT SIMULATOR (5 cols on Desktop)             -->
+    <!-- =================================================================== -->
+    <section id="panel-chat" class="lg:col-span-5 flex flex-col bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden h-[calc(100vh-7.5rem)] lg:h-[calc(100vh-6.5rem)] min-h-[620px]">
+      
+      <!-- LINE OA Header -->
+      <div class="bg-[#1E293B] text-white px-4 py-3 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="relative">
+            <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-[#06C755] to-emerald-400 flex items-center justify-center text-white font-bold shadow">
+              <i data-lucide="bot" class="w-5 h-5"></i>
+            </div>
+            <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-[#06C755] border-2 border-[#1E293B] rounded-full"></span>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-semibold text-sm">SlipSmart Official</span>
+              <!-- LINE Verified Shield Badge -->
+              <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#06C755] text-white" title="บัญชีทางการที่รับรองแล้ว">
+                <i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]"></i>
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-300">ผู้ช่วยจดรายจ่าย & ออมเศษเงินอัตโนมัติ</p>
+          </div>
+        </div>
+        <button onclick="clearChatHistory()" title="ล้างประวัติแชต" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-700/60 transition">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Real-time Automation Pipeline Status Bar (4 Steps) -->
+      <div class="bg-slate-50 border-b border-slate-200 px-3 py-2 shrink-0">
+        <div class="flex items-center justify-between text-[10px] text-slate-500 mb-1.5">
+          <span class="font-semibold text-slate-600 flex items-center gap-1">
+            <i data-lucide="cpu" class="w-3 h-3 text-emerald-600"></i>
+            สถานะการทำงานเบื้องหลัง (Make Pipeline)
+          </span>
+          <span id="pipeline-status-text" class="text-slate-400 font-medium">พร้อมรับสลิป</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5">
+          <!-- Step 1 -->
+          <div id="pipe-step-1" class="flex flex-col items-center p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 transition-all duration-300">
+            <i data-lucide="image" class="w-3.5 h-3.5 mb-0.5"></i>
+            <span class="text-[10px] font-medium text-center leading-tight">1. รับรูปภาพ</span>
+          </div>
+          <!-- Step 2 -->
+          <div id="pipe-step-2" class="flex flex-col items-center p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 transition-all duration-300">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 mb-0.5"></i>
+            <span class="text-[10px] font-medium text-center leading-tight">2. AI OCR</span>
+          </div>
+          <!-- Step 3 -->
+          <div id="pipe-step-3" class="flex flex-col items-center p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 transition-all duration-300">
+            <i data-lucide="database" class="w-3.5 h-3.5 mb-0.5"></i>
+            <span class="text-[10px] font-medium text-center leading-tight">3. บันทึก Sheets</span>
+          </div>
+          <!-- Step 4 -->
+          <div id="pipe-step-4" class="flex flex-col items-center p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 transition-all duration-300">
+            <i data-lucide="send" class="w-3.5 h-3.5 mb-0.5"></i>
+            <span class="text-[10px] font-medium text-center leading-tight">4. Flex Card</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat Message Area (LINE Sky Blue Background) -->
+      <div id="chat-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3.5 bg-[#8CABD9]/35">
+        <!-- Welcome Message from Bot -->
+        <div class="flex items-start gap-2">
+          <div class="w-8 h-8 rounded-full bg-[#06C755] flex items-center justify-center text-white shrink-0 mt-0.5 shadow-sm">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div class="max-w-[85%] space-y-1">
+            <span class="text-[11px] text-slate-600 ml-1">SlipSmart</span>
+            <div class="bg-white rounded-2xl rounded-tl-sm p-3 shadow-sm border border-slate-100 text-xs sm:text-sm text-slate-700 leading-relaxed">
+              สวัสดีครับ! 👋 ส่ง <strong>รูปสลิปโอนเงิน</strong> เข้ามาในแชตนี้ได้เลย ระบบ AI จะอ่านยอดเงิน จัดหมวดหมู่ คุมงบรายสัปดาห์ และคำนวณ <strong>เงินออมปัดเศษ</strong> ให้อัตโนมัติครับ
+              <div class="mt-2 pt-2 border-t border-slate-100 text-[11px] text-emerald-700 flex items-center gap-1">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>ระบบปิดบังเลขบัญชีอัตโนมัติตามมาตรฐาน PDPA</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Action Controls (Bottom of Chat) -->
+      <div class="bg-white border-t border-slate-200 p-3 shrink-0 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold text-slate-600 flex items-center gap-1">
+            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>
+            คลิกส่งสลิปตัวอย่างเพื่อทดสอบ:
+          </span>
+          <button onclick="openCustomSlipModal()" class="text-xs font-medium text-emerald-600 hover:text-emerald-700 flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg transition">
+            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+            <span>สร้างสลิปเอง / อัปโหลดรูป</span>
+          </button>
+        </div>
+
+        <!-- 4 Preset Demo Buttons -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="simulatePresetSlip('cafe')" class="preset-btn text-left p-2 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition flex items-center justify-between group">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-800 truncate">☕ คาเฟ่อเมซอน</div>
+              <div class="text-[10px] text-slate-500">หมวด: อาหาร • ออม +5 บ.</div>
+            </div>
+            <span class="text-xs font-bold text-emerald-600 bg-emerald-50 group-hover:bg-emerald-100 px-1.5 py-0.5 rounded-md shrink-0">65 บ.</span>
+          </button>
+
+          <button onclick="simulatePresetSlip('grab')" class="preset-btn text-left p-2 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition flex items-center justify-between group">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-800 truncate">🍜 GrabFood</div>
+              <div class="text-[10px] text-slate-500">หมวด: อาหาร • ออม +7 บ.</div>
+            </div>
+            <span class="text-xs font-bold text-emerald-600 bg-emerald-50 group-hover:bg-emerald-100 px-1.5 py-0.5 rounded-md shrink-0">143 บ.</span>
+          </button>
+
+          <button onclick="simulatePresetSlip('bts')" class="preset-btn text-left p-2 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition flex items-center justify-between group">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-800 truncate">🚆 รถไฟฟ้า BTS</div>
+              <div class="text-[10px] text-slate-500">หมวด: เดินทาง • ออม +3 บ.</div>
+            </div>
+            <span class="text-xs font-bold text-emerald-600 bg-emerald-50 group-hover:bg-emerald-100 px-1.5 py-0.5 rounded-md shrink-0">47 บ.</span>
+          </button>
+
+          <button onclick="simulatePresetSlip('cat')" class="preset-btn text-left p-2 rounded-xl border border-amber-200 bg-amber-50/40 hover:border-amber-400 hover:bg-amber-50 transition flex items-center justify-between group">
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-800 truncate">🐱 รูปแมว (ไม่ใช่สลิป)</div>
+              <div class="text-[10px] text-amber-700">ทดสอบ Filter กรองรูปขยะ</div>
+            </div>
+            <span class="text-[10px] font-semibold text-amber-700 bg-amber-100 px-1.5 py-0.5 rounded-md shrink-0">ทดสอบ</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- RIGHT COLUMN: LIVE GOOGLE SHEETS & BUDGET DASHBOARD (7 cols)        -->
+    <!-- =================================================================== -->
+    <section id="panel-dashboard" class="hidden lg:flex lg:col-span-7 flex-col gap-4">
+
+      <!-- Budget Alert Banner (แสดงอัตโนมัติเมื่อใช้เกิน 80%) -->
+      <div id="budget-alert-banner" class="hidden rounded-2xl p-3.5 border flex items-start gap-3 shadow-sm transition-all">
+        <div id="budget-alert-icon" class="p-2 rounded-xl shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div class="flex-1">
+          <h3 id="budget-alert-title" class="text-sm font-bold">แจ้งเตือนงบประมาณ!</h3>
+          <p id="budget-alert-desc" class="text-xs mt-0.5 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- 4 KPI Summary Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <!-- KPI 1: Editable Weekly Budget -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-slate-500 mb-1">
+            <span class="text-xs font-medium">งบรายสัปดาห์</span>
+            <button onclick="openEditBudgetModal()" class="text-xs text-emerald-600 hover:text-emerald-700 flex items-center gap-0.5 bg-emerald-50 px-1.5 py-0.5 rounded-md font-medium" title="แก้ไขงบประมาณ">
+              <i data-lucide="pencil" class="w-3 h-3"></i>
+              <span>แก้</span>
+            </button>
+          </div>
+          <div class="flex items-baseline gap-1 my-1">
+            <span id="kpi-budget" class="text-xl sm:text-2xl font-bold text-slate-900">2,000</span>
+            <span class="text-xs text-slate-500">บาท</span>
+          </div>
+          <div class="text-[11px] text-slate-400">เซลล์ <code class="bg-slate-100 px-1 rounded text-slate-600">Summary!B1</code></div>
+        </div>
+
+        <!-- KPI 2: Total Weekly Spent & % -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-slate-500 mb-1">
+            <span class="text-xs font-medium">ใช้จ่ายสัปดาห์นี้</span>
+            <span id="kpi-percent-badge" class="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700">0%</span>
+          </div>
+          <div class="flex items-baseline gap-1 my-1">
+            <span id="kpi-spent" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+            <span class="text-xs text-slate-500">บาท</span>
+          </div>
+          <!-- Mini Progress Bar -->
+          <div class="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+            <div id="kpi-progress-bar" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- KPI 3: Micro-Saving Accumulated -->
+        <div class="bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-2xl p-3.5 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between text-emerald-100 mb-1">
+            <span class="text-xs font-medium">เงินออมปัดเศษสะสม</span>
+            <i data-lucide="piggy-bank" class="w-4 h-4 text-emerald-200"></i>
+          </div>
+          <div class="flex items-baseline gap-1 my-1">
+            <span id="kpi-saving" class="text-xl sm:text-2xl font-bold">0</span>
+            <span class="text-xs text-emerald-100">บาท</span>
+          </div>
+          <button onclick="simulateTransferSaving()" class="w-full text-[11px] font-medium bg-white/20 hover:bg-white/30 active:scale-95 transition text-white py-1 px-2 rounded-lg flex items-center justify-center gap-1">
+            <i data-lucide="arrow-up-right" class="w-3 h-3"></i>
+            <span>จำลองโอนออมทรัพย์</span>
+          </button>
+        </div>
+
+        <!-- KPI 4: Total Valid Slips -->
+        <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-slate-500 mb-1">
+            <span class="text-xs font-medium">สลิปที่บันทึกแล้ว</span>
+            <i data-lucide="receipt" class="w-4 h-4 text-slate-400"></i>
+          </div>
+          <div class="flex items-baseline gap-1 my-1">
+            <span id="kpi-count" class="text-xl sm:text-2xl font-bold text-slate-900">0</span>
+            <span class="text-xs text-slate-500">รายการ</span>
+          </div>
+          <div class="text-[11px] text-emerald-600 font-medium flex items-center gap-1">
+            <i data-lucide="check-circle-2" class="w-3 h-3"></i>
+            <span>ซิงก์อัตโนมัติ 100%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Breakdown Chart Card -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <i data-lucide="pie-chart" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-sm font-bold text-slate-800">สัดส่วนรายจ่ายแยกตามหมวดหมู่ (AI Auto-Categorization)</h2>
+              <p class="text-[11px] text-slate-500">อัปเดตแบบเรียลไทม์ทันทีที่ AI วิเคราะห์ชื่อร้านค้าบนสลิป</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stacked Horizontal Bar -->
+        <div id="category-stacked-bar" class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden flex gap-0.5 mb-3">
+          <!-- Filled dynamically by JS -->
+        </div>
+
+        <!-- Category Legend & Progress List -->
+        <div id="category-breakdown-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <!-- Filled dynamically by JS -->
+        </div>
+      </div>
+
+      <!-- Live Google Sheets Transactions Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+        <!-- Google Sheets Style Toolbar -->
+        <div class="bg-[#F8FAFC] border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-[#0F9D58] text-white flex items-center justify-center shadow-sm">
+              <i data-lucide="sheet" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-bold text-slate-800">SlipSmart_DB — แท็บ Transactions</h2>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Live Sync</span>
+              </div>
+              <p class="text-[11px] text-slate-500">ฐานข้อมูลจำลองที่รับค่าจาก Make โมดูล Google Sheets (Add a Row)</p>
+            </div>
+          </div>
+
+          <button onclick="resetDemoData()" class="text-xs font-medium text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>รีเซ็ตข้อมูลเริ่มต้น</span>
+          </button>
+        </div>
+
+        <!-- Responsive Table Container -->
+        <div class="overflow-x-auto max-h-[320px]">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-600 text-[11px] uppercase sticky top-0 z-10 border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-3 font-semibold w-10 text-center">#</th>
+                <th class="py-2.5 px-3 font-semibold">วันที่ / เวลา</th>
+                <th class="py-2.5 px-3 font-semibold">ร้านค้า / ผู้รับโอน</th>
+                <th class="py-2.5 px-3 font-semibold">หมวดหมู่</th>
+                <th class="py-2.5 px-3 font-semibold text-right">ยอดจ่าย (฿)</th>
+                <th class="py-2.5 px-3 font-semibold text-right text-emerald-700">ออมปัดเศษ (฿)</th>
+                <th class="py-2.5 px-3 font-semibold text-center w-12">ลบ</th>
+              </tr>
+            </thead>
+            <tbody id="transactions-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm">
+              <!-- Rows injected dynamically by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-table-state" class="hidden py-10 text-center text-slate-400">
+          <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+          <p class="text-xs">ยังไม่มีรายการธุรกรรม ลองส่งสลิปจากฝั่งแชตด้านซ้ายได้เลย</p>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ==================== MODAL 1: CUSTOM SLIP CREATOR / UPLOADER ==================== -->
+  <div id="modal-custom-slip" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="receipt-text" class="w-5 h-5 text-emerald-400"></i>
+          <h3 class="font-bold text-sm sm:text-base">สร้างสลิปจำลอง / อัปโหลดรูปสลิป</h3>
+        </div>
+        <button onclick="closeModal('modal-custom-slip')" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleCustomSlipSubmit(event)" class="p-5 space-y-4">
+        <!-- Optional Image File Upload -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">อัปโหลดรูปภาพสลิปจริง (ไม่บังคับ — ระบบจะคาดแถบ PDPA ให้)</label>
+          <input type="file" id="custom-slip-file" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-slate-200 rounded-xl cursor-pointer">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อร้านค้า / ผู้รับโอน <span class="text-rose-500">*</span></label>
+          <input type="text" id="custom-merchant" required placeholder="เช่น ร้านข้าวมันไก่เจ๊ไฝ, 7-Eleven, ค่าเน็ต AIS" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่ (AI จัดให้) <span class="text-rose-500">*</span></label>
+            <select id="custom-category" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 bg-white">
+              <option value="อาหาร">🍜 อาหาร</option>
+              <option value="เดินทาง">🚆 เดินทาง</option>
+              <option value="ช้อปปิ้ง">🛍️ ช้อปปิ้ง</option>
+              <option value="บิล/ค่าบริการ">📄 บิล/ค่าบริการ</option>
+              <option value="อื่นๆ">📦 อื่นๆ</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">ยอดเงินโอน (บาท) <span class="text-rose-500">*</span></label>
+            <input type="number" id="custom-amount" required min="1" step="0.01" placeholder="เช่น 84" oninput="previewMicroSaving()" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          </div>
+        </div>
+
+        <!-- Live Micro-saving Calculation Preview -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="piggy-bank" class="w-5 h-5 text-emerald-600"></i>
+            <span class="text-xs text-emerald-800 font-medium">ระบบคำนวณออมปัดเศษหลักสิบ:</span>
+          </div>
+          <span id="custom-saving-preview" class="text-sm font-bold text-emerald-700">+0 บาท</span>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-custom-slip')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 text-xs font-semibold bg-[#06C755] hover:bg-[#05A546] text-white rounded-xl shadow-sm flex items-center gap-1.5">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span>ส่งสลิปเข้าแชต LINE</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: EDIT WEEKLY BUDGET ==================== -->
+  <div id="modal-edit-budget" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-sm">ตั้งค่างบประมาณรายสัปดาห์ (Summary!B1)</h3>
+        <button onclick="closeModal('modal-edit-budget')" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="handleUpdateBudget(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">เพดานค่าใช้จ่ายรายสัปดาห์ (บาท)</label>
+          <input type="number" id="input-weekly-budget" required min="50" step="10" class="w-full px-3.5 py-2.5 text-base font-bold border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <p class="text-[11px] text-slate-500 mt-1.5">💡 เคล็ดลับสาธิต: ลองปรับเป็น <strong>400 บาท</strong> เพื่อให้ยอดใช้จ่ายปัจจุบันเกิน 80% แล้วดูการแจ้งเตือนในแชต!</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="setQuickBudget(400)" class="flex-1 py-1.5 text-xs bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg font-medium">ตั้ง 400 ฿ (ทดสอบ 80%)</button>
+          <button type="button" onclick="setQuickBudget(2000)" class="flex-1 py-1.5 text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-medium">ตั้ง 2,000 ฿ (ปกติ)</button>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-edit-budget')" class="px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl">บันทึกงบประมาณ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: PITCH & DEMO GUIDE ==================== -->
+  <div id="modal-demo-guide" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="bg-gradient-to-r from-slate-900 to-slate-800 text-white px-6 py-4 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+            <i data-lucide="presentation" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-base">คู่มือสาธิตมินิโปรเจกต์ SlipSmart หน้าชั้นเรียน</h3>
+            <p class="text-xs text-slate-300">ลำดับการนำเสนอ 3 เคสทดสอบหลักเพื่อให้เห็นคุณค่าทางธุรกิจและเทคนิคครบถ้วน</p>
+          </div>
+        </div>
+        <button onclick="closeModal('modal-demo-guide')" class="text-slate-400 hover:text-white p-1 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700">
+        <!-- Case 1 -->
+        <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-emerald-900 text-sm">เคสที่ 1: การใช้งานปกติ & ออมเศษเงิน (Happy Path)</span>
+            <span class="text-[11px] font-semibold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded-full">1 นาที</span>
+          </div>
+          <p class="text-slate-600 leading-relaxed">
+            กดปุ่ม <strong>"☕ คาเฟ่อเมซอน 65 บ."</strong> หรือ <strong>"🍜 GrabFood 143 บ."</strong> ในช่องแชต ชี้ให้ผู้ฟังเห็นแถบสถานะ Make Pipeline 4 ขั้นตอน, การปิดบังเลขบัญชีตามหลัก <strong>PDPA</strong>, และการปัดเศษเงินขึ้นหลักสิบเพื่อออมเงินอัตโนมัติ (จ่าย 143 บ. → ออม +7 บ.) พร้อมแถวใหม่ที่เด้งขึ้นในตาราง Google Sheets ทันที
+          </p>
+        </div>
+
+        <!-- Case 2 -->
+        <div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-amber-900 text-sm">เคสที่ 2: ระบบเตือนภัยงบประมาณเกิน 80% (Smart Nudging)</span>
+            <span class="text-[11px] font-semibold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">1 นาที</span>
+          </div>
+          <p class="text-slate-600 leading-relaxed">
+            กดปุ่ม <strong>"แก้"</strong> ที่การ์ดงบรายสัปดาห์ด้านขวาบน ปรับลดงบจาก 2,000 บาท เป็น <strong>400 บาท</strong> จากนั้นลองส่งสลิปเพิ่มอีก 1 ใบ ชี้ให้เห็นว่าหลอดพลังในการ์ด LINE Flex Message เปลี่ยนเป็น <strong>สีส้ม/แดง</strong> พร้อมข้อความเตือนให้ชะลอการใช้จ่ายก่อนเงินหมด
+          </p>
+        </div>
+
+        <!-- Case 3 -->
+        <div class="p-4 rounded-xl bg-slate-100 border border-slate-200 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-900 text-sm">เคสที่ 3: การกรองข้อมูลขยะด้วย AI (Error Prevention)</span>
+            <span class="text-[11px] font-semibold bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full">30 วินาที</span>
+          </div>
+          <p class="text-slate-600 leading-relaxed">
+            กดปุ่ม <strong>"🐱 รูปแมว (ไม่ใช่สลิป)"</strong> เพื่อพิสูจน์ว่าหากผู้ใช้เผลอส่งรูปอื่นที่ไม่ใช่สลิปโอนเงิน ระบบ AI (`is_slip: false`) และตัวกรองใน Make จะหยุดการทำงานทันที ไม่บันทึกข้อมูลขยะลงฐานข้อมูล
+          </p>
+        </div>
+
+        <!-- Regulatory Compliance Note -->
+        <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200 flex items-start gap-2.5">
+          <i data-lucide="scale" class="w-5 h-5 text-indigo-600 shrink-0 mt-0.5"></i>
+          <div class="text-xs text-indigo-900 leading-relaxed">
+            <strong>จุดเด่นด้านกฎหมาย (Compliance):</strong> ระบบทำหน้าที่เป็นเพียง <em>ผู้ช่วยวิเคราะห์และแนะนำการออม (Advisory & Tracking Tool)</em> ไม่มีการถือครองเงินหรือตัดบัญชีอัตโนมัติจริง จึงปลอดภัยจากข้อจำกัดใบอนุญาต e-Payment ของ ธปท.
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 px-6 py-3.5 border-t border-slate-200 flex justify-end shrink-0">
+        <button onclick="closeModal('modal-demo-guide')" class="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl">
+          เข้าใจแล้ว เริ่มสาธิตเลย
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION (No alert() used!) ==================== -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. STATE MANAGEMENT & INITIAL MOCK DATA
+    // -------------------------------------------------------------------------
+    const CATEGORY_CONFIG = {
+      'อาหาร': { color: 'bg-orange-500', text: 'text-orange-700', bgLight: 'bg-orange-100', icon: '🍜' },
+      'เดินทาง': { color: 'bg-sky-500', text: 'text-sky-700', bgLight: 'bg-sky-100', icon: '🚆' },
+      'ช้อปปิ้ง': { color: 'bg-pink-500', text: 'text-pink-700', bgLight: 'bg-pink-100', icon: '🛍️' },
+      'บิล/ค่าบริการ': { color: 'bg-violet-500', text: 'text-violet-700', bgLight: 'bg-violet-100', icon: '📄' },
+      'อื่นๆ': { color: 'bg-slate-500', text: 'text-slate-700', bgLight: 'bg-slate-200', icon: '📦' }
+    };
+
+    const INITIAL_TRANSACTIONS = [
+      { id: 1, date: '2026-11-30', time: '08:45', merchant: 'ร้านโจ๊กสามย่าน', category: 'อาหาร', amount: 55, microSaving: 5, isNew: false },
+      { id: 2, date: '2026-12-01', time: '12:20', merchant: 'MRT สถานีสุขุมวิท', category: 'เดินทาง', amount: 42, microSaving: 8, isNew: false },
+      { id: 3, date: '2026-12-01', time: '19:10', merchant: 'Watson Thailand', category: 'ช้อปปิ้ง', amount: 189, microSaving: 1, isNew: false }
+    ];
+
+    let state = {
+      weeklyBudget: 2000,
+      transactions: JSON.parse(JSON.stringify(INITIAL_TRANSACTIONS)),
+      isProcessing: false
+    };
+
+    // -------------------------------------------------------------------------
+    // 2. CORE FINANCIAL CALCULATIONS (ROUND-UP MICRO-SAVING)
+    // -------------------------------------------------------------------------
+    /**
+     * คำนวณยอดออมปัดเศษขึ้นหลักสิบที่ใกล้ที่สุด
+     * ตัวอย่าง: 63 -> ปัดเป็น 70 -> ออม 7 บาท | 100 -> ปัดเป็น 100 -> ออม 0 บาท
+     */
+    function calculateMicroSaving(amount) {
+      const num = parseFloat(amount) || 0;
+      if (num <= 0) return 0;
+      const remainder = num % 10;
+      if (remainder === 0) return 0;
+      return Number((10 - remainder).toFixed(2));
+    }
+
+    function getSummaryMetrics() {
+      const totalSpent = state.transactions.reduce((sum, item) => sum + item.amount, 0);
+      const totalSaving = state.transactions.reduce((sum, item) => sum + item.microSaving, 0);
+      const percent = state.weeklyBudget > 0 ? Number(((totalSpent / state.weeklyBudget) * 100).toFixed(1)) : 0;
+      return {
+        totalSpent: Number(totalSpent.toFixed(2)),
+        totalSaving: Number(totalSaving.toFixed(2)),
+        percent,
+        count: state.transactions.length
+      };
+    }
+
+    function formatCurrency(num) {
+      return Number(num).toLocaleString('th-TH', { minimumFractionDigits: num % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+    }
+
+    function getCurrentThaiDateTime() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      return { date: `${yyyy}-${mm}-${dd}`, time: `${hh}:${min}` };
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. DASHBOARD & GOOGLE SHEETS RENDERER
+    // -------------------------------------------------------------------------
+    function renderDashboard() {
+      const metrics = getSummaryMetrics();
+
+      // 1. Update KPI Cards
+      document.getElementById('kpi-budget').textContent = formatCurrency(state.weeklyBudget);
+      document.getElementById('kpi-spent').textContent = formatCurrency(metrics.totalSpent);
+      document.getElementById('kpi-saving').textContent = formatCurrency(metrics.totalSaving);
+      document.getElementById('kpi-count').textContent = metrics.count;
+      document.getElementById('mobile-badge-count').textContent = metrics.count;
+
+      const percentBadge = document.getElementById('kpi-percent-badge');
+      const progressBar = document.getElementById('kpi-progress-bar');
+      percentBadge.textContent = `${metrics.percent}%`;
+      progressBar.style.width = `${Math.min(metrics.percent, 100)}%`;
+
+      // Color logic for 80% threshold
+      const alertBanner = document.getElementById('budget-alert-banner');
+      const alertIcon = document.getElementById('budget-alert-icon');
+      const alertTitle = document.getElementById('budget-alert-title');
+      const alertDesc = document.getElementById('budget-alert-desc');
+
+      if (metrics.percent >= 100) {
+        percentBadge.className = 'text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700';
+        progressBar.className = 'bg-rose-500 h-full transition-all duration-500';
+        alertBanner.className = 'rounded-2xl p-3.5 border border-rose-200 bg-rose-50 text-rose-900 flex items-start gap-3 shadow-sm';
+        alertIcon.className = 'p-2 rounded-xl bg-rose-100 text-rose-600 shrink-0';
+        alertTitle.textContent = `🚨 เกินงบประมาณรายสัปดาห์แล้ว (${metrics.percent}%)!`;
+        alertDesc.textContent = `คุณใช้จ่ายไปแล้ว ${formatCurrency(metrics.totalSpent)} บาท จากเพดานที่ตั้งไว้ ${formatCurrency(state.weeklyBudget)} บาท แนะนำให้ชะลอรายจ่ายไม่จำเป็นในสัปดาห์นี้`;
+      } else if (metrics.percent >= 80) {
+        percentBadge.className = 'text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800';
+        progressBar.className = 'bg-amber-500 h-full transition-all duration-500';
+        alertBanner.className = 'rounded-2xl p-3.5 border border-amber-300 bg-amber-50 text-amber-900 flex items-start gap-3 shadow-sm';
+        alertIcon.className = 'p-2 rounded-xl bg-amber-100 text-amber-600 shrink-0';
+        alertTitle.textContent = `⚠️ เตือนภัยงบประมาณ: ใช้ไปแล้ว ${metrics.percent}% ของงบสัปดาห์นี้`;
+        alertDesc.textContent = `เหลือวงเงินใช้จ่ายอีกเพียง ${formatCurrency(Math.max(0, state.weeklyBudget - metrics.totalSpent))} บาท ระบบได้ส่งคำเตือนไปใน LINE Flex Message เรียบร้อยแล้ว`;
+      } else {
+        percentBadge.className = 'text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700';
+        progressBar.className = 'bg-emerald-500 h-full transition-all duration-500';
+        alertBanner.className = 'hidden';
+      }
+
+      // 2. Render Category Breakdown
+      renderCategoryChart(metrics.totalSpent);
+
+      // 3. Render Google Sheets Transactions Table
+      const tbody = document.getElementById('transactions-tbody');
+      const emptyState = document.getElementById('empty-table-state');
+
+      if (state.transactions.length === 0) {
+        tbody.innerHTML = '';
+        emptyState.classList.remove('hidden');
+      } else {
+        emptyState.classList.add('hidden');
+        tbody.innerHTML = state.transactions.map((tx, idx) => {
+          const catStyle = CATEGORY_CONFIG[tx.category] || CATEGORY_CONFIG['อื่นๆ'];
+          const rowAnim = tx.isNew ? 'animate-new-row' : '';
+          return `
+            <tr class="hover:bg-slate-50 transition ${rowAnim}">
+              <td class="py-2.5 px-3 text-center text-slate-400 font-mono text-xs">${idx + 1}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                <div class="font-medium text-slate-700 text-xs">${tx.date}</div>
+                <div class="text-[11px] text-slate-400 font-mono">${tx.time} น.</div>
+              </td>
+              <td class="py-2.5 px-3 font-medium text-slate-800">${escapeHtml(tx.merchant)}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${catStyle.bgLight} ${catStyle.text}">
+                  <span>${catStyle.icon}</span>
+                  <span>${tx.category}</span>
+                </span>
+              </td>
+              <td class="py-2.5 px-3 text-right font-semibold text-slate-800 font-mono">${formatCurrency(tx.amount)}</td>
+              <td class="py-2.5 px-3 text-right font-semibold text-emerald-600 font-mono">+${formatCurrency(tx.microSaving)}</td>
+              <td class="py-2.5 px-3 text-center">
+                <button onclick="deleteTransaction(${tx.id})" class="text-slate-400 hover:text-rose-600 p-1 rounded transition" title="ลบรายการนี้">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Reset isNew flag after rendering
+      state.transactions.forEach(t => t.isNew = false);
+      lucide.createIcons();
+    }
+
+    function renderCategoryChart(totalSpent) {
+      const stackedBar = document.getElementById('category-stacked-bar');
+      const listContainer = document.getElementById('category-breakdown-list');
+
+      const totalsByCat = {};
+      Object.keys(CATEGORY_CONFIG).forEach(cat => totalsByCat[cat] = 0);
+      state.transactions.forEach(tx => {
+        if (totalsByCat[tx.category] !== undefined) {
+          totalsByCat[tx.category] += tx.amount;
+        } else {
+          totalsByCat['อื่นๆ'] += tx.amount;
+        }
+      });
+
+      if (totalSpent === 0) {
+        stackedBar.innerHTML = `<div class="w-full h-full bg-slate-200"></div>`;
+      } else {
+        stackedBar.innerHTML = Object.entries(totalsByCat)
+          .filter(([_, val]) => val > 0)
+          .map(([cat, val]) => {
+            const pct = (val / totalSpent) * 100;
+            const cfg = CATEGORY_CONFIG[cat];
+            return `<div class="${cfg.color} h-full transition-all duration-500" style="width: ${pct}%" title="${cat}: ${formatCurrency(val)} บาท (${pct.toFixed(1)}%)"></div>`;
+          }).join('');
+      }
+
+      listContainer.innerHTML = Object.entries(CATEGORY_CONFIG).map(([cat, cfg]) => {
+        const val = totalsByCat[cat] || 0;
+        const pct = totalSpent > 0 ? Math.round((val / totalSpent) * 100) : 0;
+        return `
+          <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2.5 h-2.5 rounded-full ${cfg.color} shrink-0"></span>
+              <span class="text-xs font-medium text-slate-700 truncate">${cfg.icon} ${cat}</span>
+            </div>
+            <div class="text-right shrink-0 ml-2">
+              <span class="text-xs font-bold text-slate-800">${formatCurrency(val)} ฿</span>
+              <span class="text-[10px] text-slate-400 ml-1">(${pct}%)</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. LINE CHAT SIMULATOR & MAKE PIPELINE ANIMATION
+    // -------------------------------------------------------------------------
+    function setPipelineStep(stepNumber, statusText) {
+      document.getElementById('pipeline-status-text').textContent = statusText;
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`pipe-step-${i}`);
+        if (i < stepNumber) {
+          el.className = 'flex flex-col items-center p-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-700 transition-all duration-300';
+        } else if (i === stepNumber) {
+          el.className = 'flex flex-col items-center p-1.5 rounded-lg bg-emerald-600 border border-emerald-600 text-white shadow-sm scale-105 transition-all duration-300';
+        } else {
+          el.className = 'flex flex-col items-center p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 transition-all duration-300';
+        }
+      }
+    }
+
+    function resetPipelineUI() {
+      setTimeout(() => {
+        document.getElementById('pipeline-status-text').textContent = 'พร้อมรับสลิป';
+        for (let i = 1; i <= 4; i++) {
+          const el = document.getElementById(`pipe-step-${i}`);
+          el.className = 'flex flex-col items-center p-1.5 rounded-lg bg-white border border-slate-200 text-slate-400 transition-all duration-300';
+        }
+      }, 1500);
+    }
+
+    function simulatePresetSlip(presetKey) {
+      const presets = {
+        cafe: { isSlip: true, merchant: 'Cafe Amazon (สาขามหาวิทยาลัย)', category: 'อาหาร', amount: 65, bank: 'K PLUS' },
+        grab: { isSlip: true, merchant: 'GrabFood Thailand', category: 'อาหาร', amount: 143, bank: 'SCB EASY' },
+        bts: { isSlip: true, merchant: 'Rabbit Line Pay (BTS)', category: 'เดินทาง', amount: 47, bank: 'Krungthai NEXT' },
+        cat: { isSlip: false, label: 'รูปภาพแมวเหมียว.jpg' }
+      };
+      const selected = presets[presetKey];
+      if (!selected) return;
+      processSlipFlow(selected);
+    }
+
+    async function processSlipFlow(slipData) {
+      if (state.isProcessing) {
+        showToast('ระบบกำลังประมวลผลสลิปก่อนหน้า กรุณารอสักครู่...', 'amber');
+        return;
+      }
+      state.isProcessing = true;
+      togglePresetButtons(true);
+
+      const chatContainer = document.getElementById('chat-messages');
+      const { date, time } = getCurrentThaiDateTime();
+
+      // Step 1: User sends slip image bubble (with PDPA masking visual)
+      setPipelineStep(1, 'กำลังรับไฟล์จาก LINE Webhook...');
+      const userBubbleHtml = slipData.isSlip
+        ? createUserSlipImageBubble(slipData, date, time)
+        : createUserNonSlipBubble(slipData, time);
+      chatContainer.insertAdjacentHTML('beforeend', userBubbleHtml);
+      lucide.createIcons();
+      scrollToBottomChat();
+
+      // Typing indicator
+      const typingId = `typing-${Date.now()}`;
+      chatContainer.insertAdjacentHTML('beforeend', `
+        <div id="${typingId}" class="flex items-start gap-2">
+          <div class="w-8 h-8 rounded-full bg-[#06C755] flex items-center justify-center text-white shrink-0">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div class="bg-white rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm border border-slate-100 flex items-center gap-1">
+            <span class="w-2 h-2 bg-slate-400 rounded-full typing-dot"></span>
+            <span class="w-2 h-2 bg-slate-400 rounded-full typing-dot"></span>
+            <span class="w-2 h-2 bg-slate-400 rounded-full typing-dot"></span>
+          </div>
+        </div>
+      `);
+      lucide.createIcons();
+      scrollToBottomChat();
+
+      // Step 2: Gemini AI Vision OCR
+      await sleep(600);
+      setPipelineStep(2, 'Gemini AI กำลังอ่านยอดและจัดหมวดหมู่...');
+
+      await sleep(650);
+      if (!slipData.isSlip) {
+        // Non-slip Filter Branch
+        document.getElementById(typingId)?.remove();
+        setPipelineStep(4, 'Filter: ไม่ใช่สลิปโอนเงิน');
+        chatContainer.insertAdjacentHTML('beforeend', `
+          <div class="flex items-start gap-2">
+            <div class="w-8 h-8 rounded-full bg-[#06C755] flex items-center justify-center text-white shrink-0">
+              <i data-lucide="bot" class="w-4 h-4"></i>
+            </div>
+            <div class="max-w-[85%] bg-white rounded-2xl rounded-tl-sm p-3 shadow-sm border border-amber-200 text-xs sm:text-sm text-slate-700">
+              <div class="flex items-center gap-1.5 text-amber-600 font-bold mb-1">
+                <i data-lucide="filter" class="w-4 h-4"></i>
+                <span>ตรวจพบว่าไม่ใช่สลิปโอนเงิน</span>
+              </div>
+              ระบบ AI ตรวจสอบภาพนี้แล้วไม่พบข้อมูลธุรกรรมทางการเงิน (<code class="bg-slate-100 px-1 rounded text-xs">is_slip: false</code>) จึง<strong>ไม่ได้บันทึกลง Google Sheets</strong> ครับ
+            </div>
+          </div>
+        `);
+        lucide.createIcons();
+        scrollToBottomChat();
+        showToast('กรองรูปภาพที่ไม่ใช่สลิปออกเรียบร้อย ไม่บันทึกข้อมูลขยะ', 'amber');
+        state.isProcessing = false;
+        togglePresetButtons(false);
+        resetPipelineUI();
+        return;
+      }
+
+      // Step 3: Save to Google Sheets & Calculate Budget
+      setPipelineStep(3, 'กำลังบันทึกลง Google Sheets...');
+      const microSaving = calculateMicroSaving(slipData.amount);
+      const newTx = {
+        id: Date.now(),
+        date,
+        time,
+        merchant: slipData.merchant,
+        category: slipData.category,
+        amount: Number(slipData.amount),
+        microSaving,
+        isNew: true
+      };
+      state.transactions.unshift(newTx);
+      renderDashboard();
+
+      // Step 4: Send LINE Flex Message Reply
+      await sleep(550);
+      setPipelineStep(4, 'ส่งการ์ดสรุป Flex Message สำเร็จ!');
+      document.getElementById(typingId)?.remove();
+
+      const metrics = getSummaryMetrics();
+      const flexCardHtml = createLineFlexMessageCard(newTx, metrics);
+      chatContainer.insertAdjacentHTML('beforeend', flexCardHtml);
+      lucide.createIcons();
+      scrollToBottomChat();
+
+      showToast(`บันทึกสลิป "${newTx.merchant}" สำเร็จ (+ออม ${microSaving} บ.)`, 'emerald');
+      state.isProcessing = false;
+      togglePresetButtons(false);
+      resetPipelineUI();
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. HTML TEMPLATES FOR SLIP PREVIEW & LINE FLEX MESSAGE CARD
+    // -------------------------------------------------------------------------
+    function createUserSlipImageBubble(slipData, date, time) {
+      const customImgHtml = slipData.imageUrl
+        ? `<img src="${slipData.imageUrl}" alt="Uploaded Slip" class="w-full h-36 object-cover rounded-lg mb-2 border border-slate-200">`
+        : '';
+
+      return `
+        <div class="flex flex-col items-end">
+          <div class="max-w-[82%] bg-white rounded-2xl rounded-tr-sm p-3 shadow-md border border-slate-200 text-slate-800">
+            ${customImgHtml}
+            <!-- Simulated Thai Bank E-Slip Receipt -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 relative overflow-hidden">
+              <div class="flex items-center justify-between border-b border-dashed border-slate-300 pb-2 mb-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center">
+                    <i data-lucide="check" class="w-3 h-3 stroke-[3]"></i>
+                  </span>
+                  <span class="text-xs font-bold text-emerald-700">โอนเงินสำเร็จ</span>
+                </div>
+                <span class="text-[10px] font-semibold text-slate-400">${slipData.bank || 'PromptPay'}</span>
+              </div>
+
+              <div class="space-y-1 text-[11px]">
+                <div class="flex justify-between">
+                  <span class="text-slate-400">จาก:</span>
+                  <span class="font-mono bg-slate-800 text-slate-200 px-1.5 rounded text-[10px]" title="ปิดบังข้อมูลส่วนบุคคลตามหลัก PDPA">XXX-X-XX894-X (PDPA)</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-slate-400">ไปยัง:</span>
+                  <span class="font-semibold text-slate-800 truncate max-w-[140px]">${escapeHtml(slipData.merchant)}</span>
+                </div>
+                <div class="flex justify-between items-baseline pt-1 border-t border-slate-200 mt-1">
+                  <span class="text-slate-500">จำนวนเงิน:</span>
+                  <span class="text-sm font-bold text-slate-900">${formatCurrency(slipData.amount)} บาท</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between mt-1.5 text-[10px] text-slate-400">
+              <span>${date} ${time}</span>
+              <span class="text-emerald-600 font-medium">Read</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function createUserNonSlipBubble(slipData, time) {
+      return `
+        <div class="flex flex-col items-end">
+          <div class="max-w-[75%] bg-white rounded-2xl rounded-tr-sm p-2.5 shadow-sm border border-slate-200">
+            <div class="w-44 h-32 rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 flex flex-col items-center justify-center text-amber-800 border border-amber-200">
+              <span class="text-4xl mb-1">🐱</span>
+              <span class="text-[11px] font-medium">${slipData.label}</span>
+            </div>
+            <div class="text-right text-[10px] text-slate-400 mt-1">${time} • Read</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function createLineFlexMessageCard(tx, metrics) {
+      const catStyle = CATEGORY_CONFIG[tx.category] || CATEGORY_CONFIG['อื่นๆ'];
+      const isOver80 = metrics.percent >= 80;
+      const isOver100 = metrics.percent >= 100;
+
+      const headerBg = isOver100
+        ? 'bg-gradient-to-r from-rose-600 to-red-600'
+        : isOver80
+          ? 'bg-gradient-to-r from-amber-500 to-orange-500'
+          : 'bg-gradient-to-r from-[#06C755] to-emerald-600';
+
+      const barColor = isOver100 ? 'bg-rose-500' : isOver80 ? 'bg-amber-500' : 'bg-[#06C755]';
+
+      const statusAlertBox = isOver100
+        ? `<div class="mt-2.5 p-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-800 font-medium flex items-start gap-1.5">
+             <span>🚨</span>
+             <span><strong>เกินงบสัปดาห์นี้แล้ว (${metrics.percent}%)!</strong> แนะนำให้งดรายจ่ายฟุ่มเฟือยชั่วคราวนะครับ</span>
+           </div>`
+        : isOver80
+          ? `<div class="mt-2.5 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800 font-medium flex items-start gap-1.5">
+               <span>⚠️</span>
+               <span><strong>แจ้งเตือนงบ 80%:</strong> คุณใช้งบสัปดาห์นี้ไป ${metrics.percent}% แล้ว ชะลอการใช้จ่ายหน่อยนะ!</span>
+             </div>`
+          : `<div class="mt-2.5 p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-800 flex items-center gap-1.5">
+               <span>👍</span>
+               <span>ยังคุมงบได้ดีมาก! เหลืองบใช้อีก <strong>${formatCurrency(Math.max(0, state.weeklyBudget - metrics.totalSpent))} บ.</strong></span>
+             </div>`;
+
+      return `
+        <div class="flex items-start gap-2">
+          <div class="w-8 h-8 rounded-full bg-[#06C755] flex items-center justify-center text-white shrink-0 mt-0.5 shadow-sm">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div class="w-full max-w-[88%]">
+            <span class="text-[11px] text-slate-600 ml-1">SlipSmart • Flex Message</span>
+            <!-- LINE Flex Card Container -->
+            <div class="bg-white rounded-2xl overflow-hidden shadow-md border border-slate-200 mt-0.5">
+              <!-- Flex Header -->
+              <div class="${headerBg} px-3.5 py-2.5 text-white flex items-center justify-between">
+                <div class="flex items-center gap-1.5">
+                  <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                  <span class="text-xs font-bold">บันทึกรายจ่ายสำเร็จ</span>
+                </div>
+                <span class="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-medium">${tx.time} น.</span>
+              </div>
+
+              <!-- Flex Body -->
+              <div class="p-3.5 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-[10px] text-slate-400">ร้านค้า / ผู้รับโอน</div>
+                    <div class="text-sm font-bold text-slate-800">${escapeHtml(tx.merchant)}</div>
+                  </div>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${catStyle.bgLight} ${catStyle.text} shrink-0">
+                    ${catStyle.icon} ${tx.category}
+                  </span>
+                </div>
+
+                <!-- Amount & Micro-Saving Highlight Grid -->
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                  <div class="bg-slate-50 rounded-xl p-2 border border-slate-100">
+                    <div class="text-[10px] text-slate-500">ยอดจ่ายจริง</div>
+                    <div class="text-base font-bold text-slate-900">${formatCurrency(tx.amount)} <span class="text-xs font-normal">บ.</span></div>
+                  </div>
+                  <div class="bg-emerald-50 rounded-xl p-2 border border-emerald-200">
+                    <div class="text-[10px] text-emerald-700 font-medium">🐷 ออมปัดเศษ</div>
+                    <div class="text-base font-bold text-emerald-700">+${formatCurrency(tx.microSaving)} <span class="text-xs font-normal">บ.</span></div>
+                  </div>
+                </div>
+
+                <!-- Weekly Budget Progress Bar -->
+                <div class="pt-1">
+                  <div class="flex justify-between text-[11px] mb-1">
+                    <span class="text-slate-500">งบสัปดาห์นี้ (${formatCurrency(metrics.totalSpent)} / ${formatCurrency(state.weeklyBudget)} บ.)</span>
+                    <span class="font-bold ${isOver80 ? 'text-rose-600' : 'text-emerald-600'}">${metrics.percent}%</span>
+                  </div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${Math.min(metrics.percent, 100)}%"></div>
+                  </div>
+                </div>
+
+                ${statusAlertBox}
+
+                <!-- Flex Footer Summary -->
+                <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>💰 ออมสะสมสัปดาห์นี้:</span>
+                  <span class="font-bold text-emerald-700">${formatCurrency(metrics.totalSaving)} บาท</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. USER INTERACTIONS & MODALS
+    // -------------------------------------------------------------------------
+    function openCustomSlipModal() {
+      document.getElementById('custom-merchant').value = '';
+      document.getElementById('custom-amount').value = '';
+      document.getElementById('custom-slip-file').value = '';
+      document.getElementById('custom-saving-preview').textContent = '+0 บาท';
+      openModal('modal-custom-slip');
+    }
+
+    function previewMicroSaving() {
+      const amount = document.getElementById('custom-amount').value;
+      const saving = calculateMicroSaving(amount);
+      document.getElementById('custom-saving-preview').textContent = `+${formatCurrency(saving)} บาท`;
+    }
+
+    function handleCustomSlipSubmit(e) {
+      e.preventDefault();
+      const merchant = document.getElementById('custom-merchant').value.trim();
+      const category = document.getElementById('custom-category').value;
+      const amount = parseFloat(document.getElementById('custom-amount').value);
+      const fileInput = document.getElementById('custom-slip-file');
+
+      if (!merchant || isNaN(amount) || amount <= 0) return;
+
+      let imageUrl = null;
+      if (fileInput.files && fileInput.files[0]) {
+        imageUrl = URL.createObjectURL(fileInput.files[0]);
+      }
+
+      closeModal('modal-custom-slip');
+      processSlipFlow({
+        isSlip: true,
+        merchant,
+        category,
+        amount,
+        bank: 'Mobile Banking',
+        imageUrl
+      });
+    }
+
+    function openEditBudgetModal() {
+      document.getElementById('input-weekly-budget').value = state.weeklyBudget;
+      openModal('modal-edit-budget');
+    }
+
+    function setQuickBudget(val) {
+      document.getElementById('input-weekly-budget').value = val;
+    }
+
+    function handleUpdateBudget(e) {
+      e.preventDefault();
+      const newVal = parseFloat(document.getElementById('input-weekly-budget').value);
+      if (isNaN(newVal) || newVal <= 0) return;
+      state.weeklyBudget = newVal;
+      closeModal('modal-edit-budget');
+      renderDashboard();
+      showToast(`อัปเดตงบรายสัปดาห์เป็น ${formatCurrency(newVal)} บาทแล้ว`, 'emerald');
+    }
+
+    function openDemoGuideModal() {
+      openModal('modal-demo-guide');
+    }
+
+    function simulateTransferSaving() {
+      const metrics = getSummaryMetrics();
+      if (metrics.totalSaving <= 0) {
+        showToast('ยังไม่มียอดเงินออมปัดเศษสะสม ลองสแกนสลิปที่มีเศษก่อนนะครับ', 'amber');
+        return;
+      }
+      showToast(`🎉 จำลองสร้าง QR โอนเงินออม ${formatCurrency(metrics.totalSaving)} บาท เข้าบัญชีออมทรัพย์เรียบร้อย!`, 'emerald');
+    }
+
+    function deleteTransaction(id) {
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      renderDashboard();
+      showToast('ลบรายการออกจากตารางแล้ว', 'slate');
+    }
+
+    function resetDemoData() {
+      state.weeklyBudget = 2000;
+      state.transactions = JSON.parse(JSON.stringify(INITIAL_TRANSACTIONS));
+      renderDashboard();
+      showToast('รีเซ็ตข้อมูลฐานข้อมูลและงบประมาณเริ่มต้นแล้ว', 'emerald');
+    }
+
+    function clearChatHistory() {
+      const chatContainer = document.getElementById('chat-messages');
+      chatContainer.innerHTML = `
+        <div class="flex items-start gap-2">
+          <div class="w-8 h-8 rounded-full bg-[#06C755] flex items-center justify-center text-white shrink-0 mt-0.5 shadow-sm">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div class="max-w-[85%] bg-white rounded-2xl rounded-tl-sm p-3 shadow-sm border border-slate-100 text-xs sm:text-sm text-slate-700">
+            ล้างหน้าจอแชตเรียบร้อยครับ พร้อมรับสลิปใบใหม่ได้เลย!
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    // Mobile Tab Switcher
+    function switchMobileTab(tab) {
+      const chatPanel = document.getElementById('panel-chat');
+      const dashPanel = document.getElementById('panel-dashboard');
+      const btnChat = document.getElementById('tab-btn-chat');
+      const btnDash = document.getElementById('tab-btn-dashboard');
+
+      if (tab === 'chat') {
+        chatPanel.classList.remove('hidden');
+        dashPanel.classList.add('hidden');
+        btnChat.className = 'py-2.5 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 border-emerald-400 text-emerald-400 bg-slate-800/80';
+        btnDash.className = 'py-2.5 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200';
+      } else {
+        chatPanel.classList.add('hidden');
+        dashPanel.classList.remove('hidden');
+        dashPanel.classList.add('flex');
+        btnDash.className = 'py-2.5 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 border-emerald-400 text-emerald-400 bg-slate-800/80';
+        btnChat.className = 'py-2.5 text-xs font-medium flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200';
+      }
+    }
+
+    // Helper Utilities
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function togglePresetButtons(disabled) {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.disabled = disabled;
+        btn.classList.toggle('opacity-50', disabled);
+      });
+    }
+
+    function scrollToBottomChat() {
+      const chatContainer = document.getElementById('chat-messages');
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function showToast(message, color = 'emerald') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        emerald: 'bg-slate-900 text-white border-emerald-500',
+        amber: 'bg-amber-900 text-amber-50 border-amber-400',
+        slate: 'bg-slate-800 text-white border-slate-600'
+      };
+      const toast = document.createElement('div');
+      toast.className = `${colors[color] || colors.emerald} border-l-4 px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto max-w-sm`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // Initialize Application on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      renderDashboard();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
